@@ -2,9 +2,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { supabase } from './services/supabaseClient';
+import { isRecoveryFlowActive, setRecoveryFlowActive } from './utils/recoveryState';
 import TurtleWelcome from './TurtleWelcome.jsx';
 import LoginForm from './LoginForm';
 import RegisterForm from './RegisterForm';
+import ForgotPassword from './ForgotPassword';
+import ResetPassword from './ResetPassword';
 import AdminPanel from './panel/AdminPanel';
 import TeacherPanel from './panel/TeacherPanel';
 import StudentPanel from './panel/StudentPanel';
@@ -69,8 +72,18 @@ function Welcome() {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
+    if (isRecoveryFlowActive()) {
+      setLoading(false);
+      navigate('/reset-password', { replace: true });
+      return;
+    }
+
     setLoading(true);
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (isRecoveryFlowActive()) {
+        setLoading(false);
+        return;
+      }
       if (session?.user) {
         setUser(session.user);
         fetchUserRole(session.user.id);
@@ -80,6 +93,12 @@ function Welcome() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' || isRecoveryFlowActive()) {
+        setRecoveryFlowActive(true);
+        setLoading(false);
+        navigate('/reset-password', { replace: true });
+        return;
+      }
       if (session?.user) {
         setUser(session.user);
         fetchUserRole(session.user.id);
@@ -91,7 +110,7 @@ function Welcome() {
     });
 
     return () => listener.subscription.unsubscribe();
-  }, []);
+  }, [navigate]);
 
   const fetchUserRole = async (userId) => {
     try {
@@ -211,16 +230,49 @@ function Welcome() {
   );
 }
 
+function RecoveryAuthListener() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setRecoveryFlowActive(true);
+        navigate('/reset-password', { replace: true });
+      }
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, [navigate]);
+
+  return null;
+}
+
+function RegisterRoute() {
+  const navigate = useNavigate();
+  return (
+    <RegisterForm
+      supabase={supabase}
+      navigateBack={() => navigate('/')}
+      onBackToLogin={() => navigate('/')}
+      onGoToLogin={() => navigate('/login')}
+      onRegisterSuccess={() => navigate('/login')}
+    />
+  );
+}
+
 export default function App() {
   return (
     <Router>
+      <RecoveryAuthListener />
       <Routes>
         <Route path="/" element={<Welcome />} />
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/teacher" element={<TeacherPanel />} />
         <Route path="/student" element={<StudentPanel />} />
         <Route path="/login" element={<LoginForm supabase={supabase} />} />
-        <Route path="/register" element={<RegisterForm supabase={supabase} />} />
+        <Route path="/register" element={<RegisterRoute />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/visitor" element={<Navigate to="/" />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

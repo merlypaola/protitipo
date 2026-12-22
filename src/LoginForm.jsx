@@ -1,7 +1,7 @@
 ﻿import React, { useState, useEffect } from "react";
 import { motion as Motion } from "framer-motion";
 import { supabase } from "./services/supabaseClient";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "./FormStyles.css";
 
 // Hook
@@ -213,7 +213,7 @@ const LoginForm = ({ navigateBack }) => {
           <Motion.button
             type="button"
             className="modern-back-button"
-            onClick={navigateBack}
+            onClick={navigateBack || (() => navigate("/"))}
             aria-label="Volver al inicio"
             whileHover={{ scale: 1.05, x: -3 }}
             whileTap={{ scale: 0.95 }}
@@ -335,14 +335,14 @@ const LoginForm = ({ navigateBack }) => {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
           >
-            <a href="/forgot-password" className="modern-form-link">
+            <Link to="/forgot-password" className="modern-form-link">
               🔑 ¿Olvidaste tu contraseña?
-            </a>
+            </Link>
             <div className="modern-register-prompt">
               <span>¿No tienes cuenta?</span>
-              <a href="/register" className="modern-form-link primary">
+              <Link to="/register" className="modern-form-link primary">
                 🚀 Regístrate aquí
-              </a>
+              </Link>
             </div>
           </Motion.div>
         </Motion.form>
